@@ -1,0 +1,5 @@
+# 환자 자료는 올리지 않는다
+*.xlsx
+*.xls
+*.csv
+data.json

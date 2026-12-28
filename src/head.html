@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>응급실 통계</title>
+<meta name="claude:search" content="응급실 운영 통계 대시보드. 요일별 평균 내원·입원, 금일 환자수, 과장별 입원 추이와 CT/MRI 처방, 평균 체류시간과 매출, 119 이송 장소 통계를 그래프로 본다. 매일 23:55에 하루 통계를 엑셀로 저장하고, 엑셀 파일을 넣어 함께 집계한다. 병원 응급실 KPI 대시보드.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0d0e);--ink:light-dark(#111416,#eef1f2);--sub:light-dark(#5d666c,#9aa4aa);--line:light-dark(#e3e7ea,#262b2f);--mint:light-dark(#b8f5d0,#b8f5d0);--mintInk:#0b2a19;--panel:light-dark(#f6f8f9,#14181b);--acc:light-dark(#0f7a4a,#7ee2a8);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header.top{padding-block:22px 14px}
+h1{font:800 clamp(30px,4vw,44px)/1.05 "Space Grotesk","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0}
+.sub{color:var(--sub);margin:6px 0 0}
+.sample{display:inline-block;font-size:13px;font-weight:700;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 6px;margin-left:8px;vertical-align:middle}
+.kband{background:var(--mint);color:var(--mintInk)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:2px;padding-block:18px}
+.kpi{padding:10px 12px}
+.kpi b{display:block;white-space:nowrap;font:700 clamp(24px,2.7vw,38px)/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;font-weight:700}
+.kpi i{display:block;font-style:normal;font-size:13px;opacity:.75}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding-block:16px;border-bottom:1px solid var(--line)}
+label{font-size:13px;font-weight:700;display:block;margin-bottom:3px}
+select,input[type=text],input[type=time]{font:16px "Noto Sans KR",sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+button,.filebtn{font:700 15px "Noto Sans KR",sans-serif;padding:10px 14px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
+button.g,.filebtn{background:transparent;color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,.filebtn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);padding-block:20px}
+@media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:1/-1}}
+.card{border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--bg)}
+.card h3{margin:0 0 2px;font-size:17px}
+.card p.f{margin:0 0 10px;color:var(--sub);font-size:14px}
+.cv{position:relative;height:260px}
+.empty{color:var(--sub);font-size:14px;padding:30px 0;text-align:center}
+.heat{display:grid;grid-template-columns:2.4em repeat(24,minmax(0,1fr));gap:2px;font-size:11px}
+.heat div{aspect-ratio:1;border-radius:2px}
+.heat .l{aspect-ratio:auto;font-size:12px;color:var(--sub);display:flex;align-items:center}
+h2{font-size:22px;margin:28px 0 6px}
+.cat{columns:2 300px;column-gap:28px;padding:0;margin:8px 0;list-style:none}
+.cat li{break-inside:avoid;display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
+.cat input{width:20px;height:20px;margin-top:2px;flex:none}
+.cat em{font-style:normal;font-size:12px;font-weight:700;border-radius:4px;padding:0 6px;margin-left:6px}
+.cat em.y{background:var(--mint);color:var(--mintInk)}.cat em.n{color:var(--sub);border:1px solid var(--line)}
+.panel{background:var(--panel);border-top:1px solid var(--line);padding-block:24px 40px;margin-top:20px}
+.cols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.note{font-size:13px;color:var(--sub);margin:8px 0 0}
+.st{font-size:14px;margin:10px 0 0;min-height:1.4em}
+.st.w{color:var(--warn);font-weight:700}.st.ok{color:var(--acc);font-weight:700}
+ol.log{font-size:13px;max-height:180px;overflow:auto;padding-left:18px;margin:8px 0 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+th{font-size:13px;color:var(--sub)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;font-weight:700}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+<h1>응급실 통계</h1>
+<p class="sub" id="subline">요일별 내원·입원, 과장별 입원과 CT/MRI, 체류시간, 매출, 119 이송을 한 화면에서 봅니다.</p>
+</header>
+<section class="kband"><div class="wrap kpis" id="kpis"></div></section>
+<div class="wrap">
+<div class="ctl">
+<div><label for="range">기간</label><select id="range"><option value="28">최근 4주</option><option value="90" selected>최근 3개월</option><option value="365">최근 1년</option><option value="0">전체</option></select></div>
+<div><label for="doc">응급실 과장</label><select id="doc"><option value="">전체</option></select></div>
+<div class="bar" style="margin-left:auto"><button type="button" class="g" id="toData">데이터 넣기·저장</button><button type="button" id="xlsx">엑셀로 저장</button></div>
+</div>
+<div class="grid" id="charts"></div>
+<h2>낼 수 있는 통계 항목</h2>
+<p class="sub" style="margin-top:0">체크한 항목만 위 대시보드에 그래프로 보입니다. '데이터 없음'은 그 통계에 필요한 열이 아직 들어오지 않았다는 뜻입니다.</p>
+<ul class="cat" id="cat"></ul>
+</div>
+<section class="panel" id="data"><div class="wrap">
+<h2 style="margin-top:0">데이터 넣기·저장</h2>
+<div class="cols">
+<div class="card">
+<h3>OCS에서 읽기 (매일 자동)</h3>
+<p class="f">병원 PC에 앱으로 설치하면 OCS 응급 탭의 오늘 환자 목록을 캡처해 읽고, 하루 통계를 엑셀로 저장합니다.</p>
+<div class="bar"><div><label for="saveAt">자동 저장 시각</label><input type="time" id="saveAt" value="23:55"></div><label style="display:flex;gap:6px;align-items:center;margin:18px 0 0"><input type="checkbox" id="autoOn" checked style="width:20px;height:20px">매일 자동</label></div>
+<div class="bar" style="margin-top:10px"><button type="button" id="snapNow">지금 OCS에서 읽기</button><button type="button" class="g" id="snapStop" hidden>멈추기</button></div>
+<p class="st" id="snapSt"></p><ol class="log" id="log"></ol>
+<p class="note" id="appNote"></p>
+</div>
+<div class="card">
+<h3>엑셀 넣기</h3>
+<p class="f">OCS에서 내려받은 내원환자 목록이나 직접 정리한 엑셀을 넣으면 열 이름을 보고 자동으로 맞춥니다. 같은 환자(날짜+등록번호)는 겹치지 않게 합칩니다.</p>
+<div class="bar"><label class="filebtn">진료 데이터 엑셀<input type="file" id="fVisit" accept=".xlsx,.xls,.csv"></label><label class="filebtn">119 이송 엑셀<input type="file" id="f119" accept=".xlsx,.xls,.csv"></label></div>
+<p class="st" id="impSt"></p>
+<details style="margin-top:10px"><summary>알아보는 열 이름</summary><div class="note" id="colHelp"></div></details>
+</div>
+<div class="card">
+<h3>저장된 기록</h3>
+<p class="f" id="storeInfo"></p>
+<div class="bar"><button type="button" class="g" id="xlsx2">엑셀로 저장</button><button type="button" class="g" id="clearSample">예시 데이터 지우기</button></div>
+<p class="st" id="saveSt"></p>
+<div class="scroll" style="margin-top:10px"><table id="days"></table></div>
+</div>
+</div>
+</div></section>
